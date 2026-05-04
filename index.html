@@ -1,0 +1,975 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>チョコっとサーフィン</title>
+    <style>
+      :root {
+        --bg-sea-1: #9ad7de;
+        --bg-sea-2: #5bb7ca;
+        --bg-foam: #e8f8fb;
+        --choco-1: #6f3b1f;
+        --choco-2: #4f2614;
+        --gold-1: #f2d46b;
+        --gold-2: #eab308;
+        --hp: #ff5f6d;
+        --hp-bg: #ffd2d8;
+        --board: #7a3f20;
+        --board-bg: #d7b498;
+        --ui: #17242b;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        min-height: 100vh;
+        font-family: "Avenir Next", "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif;
+        color: var(--ui);
+        background:
+          radial-gradient(circle at 15% 20%, rgba(255, 255, 255, 0.25), transparent 35%),
+          radial-gradient(circle at 85% 10%, rgba(255, 255, 255, 0.2), transparent 28%),
+          linear-gradient(165deg, var(--bg-sea-1), var(--bg-sea-2));
+        display: grid;
+        place-items: center;
+      }
+
+      .game-shell {
+        position: relative;
+        width: min(100vw, 960px);
+        height: min(100vh, 640px);
+        border-radius: 18px;
+        overflow: hidden;
+        border: 2px solid rgba(255, 255, 255, 0.45);
+        box-shadow: 0 16px 40px rgba(13, 48, 61, 0.35);
+        background: linear-gradient(180deg, #aee7ef 0%, #6ec2d2 65%, #58b1c4 100%);
+      }
+
+      canvas {
+        width: 100%;
+        height: 100%;
+        display: block;
+        touch-action: none;
+      }
+
+      .hud {
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+      }
+
+      .score {
+        position: absolute;
+        top: 14px;
+        left: 50%;
+        transform: translateX(-50%);
+        font-weight: 700;
+        letter-spacing: 0.05em;
+        font-size: clamp(16px, 2.6vw, 24px);
+        text-shadow: 0 2px 0 rgba(255, 255, 255, 0.55);
+      }
+
+      .life-wrap {
+        position: absolute;
+        top: 14px;
+        left: 14px;
+        min-width: 170px;
+      }
+
+      .label {
+        font-size: 12px;
+        font-weight: 700;
+        margin-bottom: 4px;
+      }
+
+      .bar {
+        width: 100%;
+        height: 14px;
+        border-radius: 999px;
+        overflow: hidden;
+        background: rgba(255, 255, 255, 0.45);
+        border: 1px solid rgba(0, 0, 0, 0.08);
+      }
+
+      .fill {
+        height: 100%;
+        transition: width 140ms linear;
+      }
+
+      .hp-fill {
+        background: linear-gradient(90deg, var(--hp), #ff9a7a);
+      }
+
+      .board-wrap {
+        position: absolute;
+        bottom: 16px;
+        left: 50%;
+        transform: translateX(-50%);
+        width: min(60%, 430px);
+      }
+
+      .board-frame {
+        width: 100%;
+        height: 20px;
+        border-radius: 8px;
+        overflow: hidden;
+        background: repeating-linear-gradient(
+          90deg,
+          var(--board-bg) 0,
+          var(--board-bg) 22px,
+          #c9a17f 22px,
+          #c9a17f 24px
+        );
+        border: 1px solid rgba(0, 0, 0, 0.2);
+      }
+
+      .board-fill {
+        background: repeating-linear-gradient(
+          90deg,
+          var(--board) 0,
+          var(--board) 22px,
+          var(--choco-2) 22px,
+          var(--choco-2) 24px
+        );
+      }
+
+      .overlay {
+        position: absolute;
+        inset: 0;
+        display: grid;
+        place-items: center;
+        background: rgba(22, 38, 45, 0.35);
+        backdrop-filter: blur(2px);
+        padding: 20px;
+      }
+
+      .panel {
+        width: min(92%, 520px);
+        background: linear-gradient(180deg, rgba(255, 255, 255, 0.95), rgba(249, 250, 251, 0.95));
+        border-radius: 16px;
+        padding: 22px;
+        box-shadow: 0 12px 30px rgba(14, 35, 41, 0.3);
+      }
+
+      h1 {
+        margin: 0 0 8px;
+        font-size: clamp(22px, 4.4vw, 34px);
+      }
+
+      p {
+        margin: 8px 0;
+        line-height: 1.55;
+      }
+
+      .accent {
+        font-weight: 700;
+        color: #8b451c;
+      }
+
+      button {
+        margin-top: 14px;
+        width: 100%;
+        border: none;
+        border-radius: 10px;
+        padding: 12px 14px;
+        font-weight: 700;
+        font-size: 16px;
+        background: linear-gradient(90deg, #f59f0b, #f97316);
+        color: #ffffff;
+        cursor: pointer;
+      }
+
+      button:hover {
+        filter: brightness(1.05);
+      }
+
+      .hint {
+        font-size: 13px;
+        opacity: 0.8;
+      }
+
+      .hidden {
+        display: none;
+      }
+
+      @media (max-width: 768px) {
+        .game-shell {
+          width: 100vw;
+          height: 100vh;
+          border-radius: 0;
+          border: none;
+        }
+
+        .life-wrap {
+          min-width: 150px;
+        }
+
+        .board-wrap {
+          width: 75%;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="game-shell">
+      <canvas id="game"></canvas>
+
+      <div class="hud">
+        <div class="life-wrap">
+          <div class="label">ライフ</div>
+          <div class="bar">
+            <div class="fill hp-fill" id="hpFill"></div>
+          </div>
+        </div>
+
+        <div class="score" id="scoreLabel">SCORE 0 m</div>
+
+        <div class="board-wrap">
+          <div class="label">板チョコ耐久</div>
+          <div class="board-frame">
+            <div class="fill board-fill" id="boardFill"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="overlay" id="startOverlay">
+        <div class="panel">
+          <h1>チョコっとサーフィン</h1>
+          <p><span class="accent">溶ける前に、食べろ！</span></p>
+          <p>
+            スペース / ↑ / W またはタップでジャンプ。<br />
+            欠片チョコでボード回復、↓キーでボードを消費してライフ回復、カカオ豆で5秒無敵溶け。波はジャンプ台。
+          </p>
+          <p class="hint">岩はダメージ。ホットミルク渦に触れると溶解速度3倍。</p>
+          <button id="startBtn">サーフ開始</button>
+        </div>
+      </div>
+
+      <div class="overlay hidden" id="resultOverlay">
+        <div class="panel">
+          <h1>リザルト</h1>
+          <p id="resultReason"></p>
+          <p id="resultScore"></p>
+          <button id="restartBtn">もう一度サーフする</button>
+        </div>
+      </div>
+    </main>
+
+    <script>
+      const canvas = document.getElementById("game");
+      const ctx = canvas.getContext("2d");
+
+      const hpFill = document.getElementById("hpFill");
+      const boardFill = document.getElementById("boardFill");
+      const scoreLabel = document.getElementById("scoreLabel");
+
+      const startOverlay = document.getElementById("startOverlay");
+      const resultOverlay = document.getElementById("resultOverlay");
+      const startBtn = document.getElementById("startBtn");
+      const restartBtn = document.getElementById("restartBtn");
+      const resultReason = document.getElementById("resultReason");
+      const resultScore = document.getElementById("resultScore");
+
+      const ITEM_TYPES = {
+        board: "board",
+        cacao: "cacao",
+        wave: "wave",
+        rock: "rock",
+        vortex: "vortex"
+      };
+
+      const baseConfig = {
+        maxHP: 100,
+        maxBoard: 100,
+        minBoardToFloat: 8,
+        meltRate: 3.2,
+        baseSpeed: 190,
+        speedGainPerKm: 42,
+        gravity: 1720,
+        jumpVelocity: 720,
+        groundOffset: 104,
+        boardToHealCost: 14,
+        boardToHealValue: 22,
+        boardToHealCooldown: 0.35
+      };
+
+      let state = null;
+      let rafId = 0;
+      let lastTimestamp = 0;
+      let audioCtx = null;
+
+      function resize() {
+        const dpr = window.devicePixelRatio || 1;
+        const rect = canvas.getBoundingClientRect();
+        canvas.width = Math.floor(rect.width * dpr);
+        canvas.height = Math.floor(rect.height * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+        if (state && state.player) {
+          state.player.baseX = rect.width * 0.23;
+          state.player.x = Math.min(state.player.x, state.player.baseX);
+          state.groundY = rect.height - baseConfig.groundOffset;
+          state.player.y = Math.min(state.player.y, state.groundY);
+        }
+      }
+
+      function clamp(v, min, max) {
+        return Math.max(min, Math.min(max, v));
+      }
+
+      function randomRange(min, max) {
+        return Math.random() * (max - min) + min;
+      }
+
+      function pickRandom(array) {
+        return array[Math.floor(Math.random() * array.length)];
+      }
+
+      function initializeAudio() {
+        if (!audioCtx) {
+          const Context = window.AudioContext || window.webkitAudioContext;
+          if (Context) {
+            audioCtx = new Context();
+          }
+        }
+      }
+
+      function playPickupSound(type) {
+        if (!audioCtx) {
+          return;
+        }
+
+        const now = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+
+        let f1 = 520;
+        let f2 = 680;
+        if (type === "heal") {
+          f1 = 430;
+          f2 = 580;
+        }
+        if (type === ITEM_TYPES.cacao) {
+          f1 = 740;
+          f2 = 920;
+        }
+
+        osc.type = "triangle";
+        osc.frequency.setValueAtTime(f1, now);
+        osc.frequency.linearRampToValueAtTime(f2, now + 0.08);
+
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.exponentialRampToValueAtTime(0.18, now + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.14);
+
+        osc.connect(gain).connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + 0.15);
+      }
+
+      function resetGame() {
+        const rect = canvas.getBoundingClientRect();
+
+        state = {
+          running: true,
+          score: 0,
+          hp: baseConfig.maxHP,
+          board: baseConfig.maxBoard,
+          meltRate: baseConfig.meltRate,
+          speed: baseConfig.baseSpeed,
+          groundY: rect.height - baseConfig.groundOffset,
+          player: {
+            x: rect.width * 0.23,
+            baseX: rect.width * 0.23,
+            y: rect.height - baseConfig.groundOffset,
+            w: 52,
+            h: 72,
+            vy: 0,
+            onGround: true,
+            knockbackTimer: 0
+          },
+          entities: [],
+          particles: [],
+          elapsed: 0,
+          spawnTimer: 0,
+          invincibleMeltTimer: 0,
+          difficulty: 0,
+          touchingVortex: false,
+          boardHealCooldown: 0,
+          endReason: ""
+        };
+
+        updateHud();
+      }
+
+      function createEntity(type) {
+        const rect = canvas.getBoundingClientRect();
+        const entity = {
+          type,
+          x: rect.width + randomRange(30, 140),
+          y: state.groundY,
+          hit: false
+        };
+
+        if (type === ITEM_TYPES.vortex) {
+          entity.r = 24;
+          entity.y = state.groundY + 12;
+          entity.phase = randomRange(0, Math.PI * 2);
+        } else {
+          if (type === ITEM_TYPES.wave) {
+            entity.w = 76;
+            entity.h = 26;
+            entity.y = state.groundY + 12;
+          } else if (type === ITEM_TYPES.rock) {
+            entity.w = 38;
+            entity.h = 32;
+            entity.y = state.groundY + 14;
+          } else if (type === ITEM_TYPES.board) {
+            entity.w = 34;
+            entity.h = 28;
+            entity.y = state.groundY - randomRange(70, 150);
+          } else if (type === ITEM_TYPES.cacao) {
+            entity.w = 30;
+            entity.h = 24;
+            entity.y = state.groundY - randomRange(120, 200);
+          }
+        }
+
+        return entity;
+      }
+
+      function spawnEntities(dt) {
+        state.spawnTimer -= dt;
+        if (state.spawnTimer > 0) {
+          return;
+        }
+
+        const distKm = state.score / 1000;
+        const difficulty = 1 + distKm * 0.6;
+        const spawnInterval = clamp(1.15 / difficulty, 0.36, 1.15);
+        state.spawnTimer = spawnInterval;
+
+        const pool = [
+          ITEM_TYPES.board,
+          ITEM_TYPES.wave,
+          ITEM_TYPES.rock,
+          ITEM_TYPES.cacao
+        ];
+
+        const vortexChance = clamp(0.08 + distKm * 0.03, 0.08, 0.32);
+        if (Math.random() < vortexChance) {
+          state.entities.push(createEntity(ITEM_TYPES.vortex));
+        }
+
+        const type = pickRandom(pool);
+        state.entities.push(createEntity(type));
+
+        if (Math.random() < 0.3 + distKm * 0.04) {
+          const type2 = pickRandom([ITEM_TYPES.board, ITEM_TYPES.rock]);
+          state.entities.push(createEntity(type2));
+        }
+      }
+
+      function circleRectOverlap(cx, cy, r, rx, ry, rw, rh) {
+        const nearestX = clamp(cx, rx, rx + rw);
+        const nearestY = clamp(cy, ry, ry + rh);
+        const dx = cx - nearestX;
+        const dy = cy - nearestY;
+        return dx * dx + dy * dy <= r * r;
+      }
+
+      function applyEntityEffect(entity) {
+        if (entity.hit) {
+          return;
+        }
+
+        const player = state.player;
+        const px = player.x - player.w * 0.5;
+        const py = player.y - player.h;
+
+        let collided = false;
+        if (entity.type === ITEM_TYPES.vortex) {
+          collided = circleRectOverlap(entity.x, entity.y, entity.r, px, py, player.w, player.h);
+        } else {
+          const ex = entity.x - entity.w * 0.5;
+          const ey = entity.y - entity.h * 0.5;
+          collided = px < ex + entity.w && px + player.w > ex && py < ey + entity.h && py + player.h > ey;
+        }
+
+        if (!collided) {
+          return;
+        }
+
+        if (entity.type === ITEM_TYPES.vortex) {
+          state.touchingVortex = true;
+          return;
+        }
+
+        entity.hit = true;
+
+        if (entity.type === ITEM_TYPES.board) {
+          state.board = clamp(state.board + 22, 0, baseConfig.maxBoard);
+          playPickupSound(ITEM_TYPES.board);
+          return;
+        }
+
+        if (entity.type === ITEM_TYPES.cacao) {
+          state.invincibleMeltTimer = 5;
+          playPickupSound(ITEM_TYPES.cacao);
+          return;
+        }
+
+        if (entity.type === ITEM_TYPES.wave) {
+          if (state.player.vy > -480) {
+            state.player.vy = -920;
+          }
+          state.player.onGround = false;
+          playPickupSound(ITEM_TYPES.board);
+          return;
+        }
+
+        if (entity.type === ITEM_TYPES.rock) {
+          state.hp = clamp(state.hp - 24, 0, baseConfig.maxHP);
+          state.board = clamp(state.board - 10, 0, baseConfig.maxBoard);
+          return;
+        }
+
+      }
+
+      function updateEntities(dt) {
+        state.touchingVortex = false;
+
+        for (const entity of state.entities) {
+          entity.x -= state.speed * dt;
+
+          if (entity.type === ITEM_TYPES.vortex) {
+            entity.phase += dt * 6;
+          }
+
+          applyEntityEffect(entity);
+        }
+
+        state.entities = state.entities.filter((entity) => {
+          if (entity.type === ITEM_TYPES.vortex) {
+            return entity.x + entity.r > -50;
+          }
+          return entity.x + (entity.w || 0) > -60 && !entity.hit;
+        });
+      }
+
+      function spawnMeltParticles(dt) {
+        const meltOn = state.invincibleMeltTimer <= 0;
+        if (!meltOn) {
+          return;
+        }
+
+        const count = Math.floor(28 * dt);
+        for (let i = 0; i < count; i += 1) {
+          state.particles.push({
+            x: state.player.x - state.player.w * 0.4,
+            y: state.player.y + randomRange(-state.player.h * 0.4, state.player.h * 0.4),
+            vx: randomRange(-80, -35),
+            vy: randomRange(-24, 24),
+            life: randomRange(0.25, 0.45),
+            size: randomRange(2, 5),
+            age: 0
+          });
+        }
+      }
+
+      function updateParticles(dt) {
+        for (const p of state.particles) {
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+          p.age += dt;
+        }
+        state.particles = state.particles.filter((p) => p.age < p.life);
+      }
+
+      function updatePlayer(dt) {
+        const player = state.player;
+        if (player.knockbackTimer > 0) {
+          player.knockbackTimer -= dt;
+        } else {
+          player.x += (player.baseX - player.x) * Math.min(1, dt * 5.2);
+        }
+        player.vy += baseConfig.gravity * dt;
+        player.y += player.vy * dt;
+
+        if (player.y >= state.groundY) {
+          player.y = state.groundY;
+          player.vy = 0;
+          player.onGround = true;
+        } else {
+          player.onGround = false;
+        }
+      }
+
+      function updateGame(dt) {
+        if (!state.running) {
+          return;
+        }
+
+        if (state.boardHealCooldown > 0) {
+          state.boardHealCooldown -= dt;
+        }
+
+        state.elapsed += dt;
+        const distKm = state.score / 1000;
+        state.difficulty = distKm;
+        state.speed = baseConfig.baseSpeed + baseConfig.speedGainPerKm * distKm;
+        state.score += state.speed * dt * 0.45;
+
+        updatePlayer(dt);
+        spawnEntities(dt);
+        updateEntities(dt);
+
+        if (state.invincibleMeltTimer > 0) {
+          state.invincibleMeltTimer -= dt;
+        }
+
+        let meltMultiplier = 1;
+        if (state.touchingVortex) {
+          meltMultiplier = 3;
+        }
+
+        const meltEnabled = state.invincibleMeltTimer <= 0;
+        if (meltEnabled) {
+          state.board -= state.meltRate * meltMultiplier * dt;
+        }
+
+        spawnMeltParticles(dt);
+        updateParticles(dt);
+
+        state.board = clamp(state.board, 0, baseConfig.maxBoard);
+        if (state.board <= baseConfig.minBoardToFloat) {
+          endGame("板チョコが溶けきって、浮力を失いました…");
+        }
+
+        if (state.hp <= 0) {
+          endGame("ライフがゼロになりました…");
+        }
+
+        updateHud();
+      }
+
+      function drawBackground(time) {
+        const w = canvas.clientWidth;
+        const h = canvas.clientHeight;
+
+        const grad = ctx.createLinearGradient(0, 0, 0, h);
+        grad.addColorStop(0, "#b4edf4");
+        grad.addColorStop(0.62, "#7fd2df");
+        grad.addColorStop(1, "#57b4c8");
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, w, h);
+
+        for (let i = 0; i < 5; i += 1) {
+          const y = h * (0.24 + i * 0.16);
+          const amp = 8 + i * 2;
+          const phase = time * (1.1 + i * 0.2);
+
+          ctx.beginPath();
+          for (let x = -20; x <= w + 20; x += 18) {
+            const yy = y + Math.sin((x * 0.02) + phase) * amp;
+            if (x === -20) {
+              ctx.moveTo(x, yy);
+            } else {
+              ctx.lineTo(x, yy);
+            }
+          }
+
+          ctx.strokeStyle = `rgba(245, 255, 255, ${0.11 + i * 0.03})`;
+          ctx.lineWidth = 2;
+          ctx.stroke();
+        }
+
+        const groundY = state ? state.groundY + 30 : h - baseConfig.groundOffset + 30;
+        const foamShift = (time * 140) % 80;
+
+        ctx.fillStyle = "rgba(229, 247, 251, 0.9)";
+        ctx.fillRect(0, groundY, w, h - groundY);
+
+        for (let x = -80 + foamShift; x < w + 80; x += 80) {
+          ctx.beginPath();
+          ctx.ellipse(x, groundY + 3, 34, 10, 0, 0, Math.PI * 2);
+          ctx.fillStyle = "rgba(255, 255, 255, 0.46)";
+          ctx.fill();
+        }
+      }
+
+      function drawPlayer() {
+        const p = state.player;
+        const scale = clamp(state.board / baseConfig.maxBoard, 0.32, 1);
+        const boardW = 92 * scale;
+        const boardH = 24 * scale;
+
+        const isGolden = state.invincibleMeltTimer > 0;
+        const boardGrad = ctx.createLinearGradient(p.x - boardW * 0.5, p.y, p.x + boardW * 0.5, p.y);
+        if (isGolden) {
+          boardGrad.addColorStop(0, "#f4d874");
+          boardGrad.addColorStop(1, "#e9b10d");
+        } else {
+          boardGrad.addColorStop(0, "#714022");
+          boardGrad.addColorStop(1, "#4f2a16");
+        }
+
+        ctx.fillStyle = boardGrad;
+        roundRect(p.x - boardW * 0.5, p.y - boardH * 0.5 + 10, boardW, boardH, 7);
+        ctx.fill();
+
+        ctx.strokeStyle = "rgba(255, 255, 255, 0.22)";
+        ctx.lineWidth = 1;
+        for (let i = 1; i < Math.floor(boardW / 18); i += 1) {
+          const x = p.x - boardW * 0.5 + i * 18;
+          ctx.beginPath();
+          ctx.moveTo(x, p.y - boardH * 0.5 + 10);
+          ctx.lineTo(x, p.y + boardH * 0.5 + 10);
+          ctx.stroke();
+        }
+
+        ctx.fillStyle = "#f6d0a9";
+        ctx.beginPath();
+        ctx.arc(p.x, p.y - 8, 12, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = "#2d1b12";
+        ctx.fillRect(p.x - 7, p.y + 4, 14, 16);
+
+        if (isGolden) {
+          ctx.strokeStyle = "rgba(255, 236, 145, 0.95)";
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y + 8, boardW * 0.58, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+      }
+
+      function drawEntities() {
+        for (const e of state.entities) {
+          if (e.type === ITEM_TYPES.vortex) {
+            drawVortex(e);
+            continue;
+          }
+
+          const x = e.x - e.w * 0.5;
+          const y = e.y - e.h * 0.5;
+
+          if (e.type === ITEM_TYPES.board) {
+            ctx.fillStyle = "#754126";
+            roundRect(x, y, e.w, e.h, 6);
+            ctx.fill();
+            ctx.strokeStyle = "rgba(255, 255, 255, 0.18)";
+            ctx.stroke();
+          }
+
+          if (e.type === ITEM_TYPES.cacao) {
+            ctx.fillStyle = "#5f331c";
+            ctx.beginPath();
+            ctx.ellipse(e.x, e.y, 11, 8, Math.PI / 6, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = "#c38753";
+            ctx.beginPath();
+            ctx.moveTo(e.x - 7, e.y + 2);
+            ctx.lineTo(e.x + 7, e.y - 2);
+            ctx.stroke();
+          }
+
+          if (e.type === ITEM_TYPES.rock) {
+            ctx.fillStyle = "#5f6c73";
+            ctx.beginPath();
+            ctx.moveTo(x + 4, y + e.h);
+            ctx.lineTo(x + e.w * 0.5, y - 3);
+            ctx.lineTo(x + e.w, y + e.h);
+            ctx.closePath();
+            ctx.fill();
+          }
+
+          if (e.type === ITEM_TYPES.wave) {
+            ctx.beginPath();
+            for (let i = 0; i <= 6; i += 1) {
+              const px = x + (e.w / 6) * i;
+              const py = y + Math.sin((i / 6) * Math.PI * 2) * 6;
+              if (i === 0) {
+                ctx.moveTo(px, py);
+              } else {
+                ctx.lineTo(px, py);
+              }
+            }
+            ctx.lineTo(x + e.w, y + e.h * 0.4);
+            ctx.lineTo(x, y + e.h * 0.4);
+            ctx.closePath();
+            ctx.fillStyle = "rgba(233, 250, 255, 0.9)";
+            ctx.fill();
+            ctx.strokeStyle = "rgba(126, 210, 225, 0.95)";
+            ctx.lineWidth = 2;
+            ctx.stroke();
+          }
+
+        }
+      }
+
+      function drawVortex(vortex) {
+        const rings = 4;
+        for (let i = 0; i < rings; i += 1) {
+          const r = vortex.r - i * 5;
+          if (r <= 0) {
+            continue;
+          }
+
+          const alpha = 0.42 - i * 0.08;
+          ctx.strokeStyle = `rgba(250, 248, 245, ${alpha})`;
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.arc(vortex.x, vortex.y, r, vortex.phase + i * 0.8, vortex.phase + Math.PI + i * 0.8);
+          ctx.stroke();
+        }
+
+        ctx.fillStyle = "rgba(255, 255, 255, 0.23)";
+        ctx.beginPath();
+        ctx.arc(vortex.x, vortex.y, 6, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      function drawParticles() {
+        for (const p of state.particles) {
+          const t = 1 - p.age / p.life;
+          ctx.globalAlpha = t;
+          ctx.fillStyle = "#5e2f18";
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.size * t, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+      }
+
+      function roundRect(x, y, w, h, r) {
+        ctx.beginPath();
+        ctx.moveTo(x + r, y);
+        ctx.arcTo(x + w, y, x + w, y + h, r);
+        ctx.arcTo(x + w, y + h, x, y + h, r);
+        ctx.arcTo(x, y + h, x, y, r);
+        ctx.arcTo(x, y, x + w, y, r);
+        ctx.closePath();
+      }
+
+      function render(timestamp) {
+        const dt = Math.min(0.033, (timestamp - lastTimestamp) / 1000 || 0.016);
+        lastTimestamp = timestamp;
+
+        updateGame(dt);
+
+        drawBackground(state.elapsed);
+        drawParticles();
+        drawEntities();
+        drawPlayer();
+
+        if (state.running) {
+          rafId = requestAnimationFrame(render);
+        }
+      }
+
+      function updateHud() {
+        const hpPct = (state.hp / baseConfig.maxHP) * 100;
+        const boardPct = (state.board / baseConfig.maxBoard) * 100;
+
+        hpFill.style.width = `${hpPct}%`;
+        boardFill.style.width = `${boardPct}%`;
+
+        scoreLabel.textContent = `SCORE ${Math.floor(state.score)} m`;
+      }
+
+      function endGame(reason) {
+        if (!state.running) {
+          return;
+        }
+
+        state.running = false;
+        state.endReason = reason;
+        cancelAnimationFrame(rafId);
+
+        resultReason.textContent = reason;
+        resultScore.textContent = `到達距離: ${Math.floor(state.score)} m`;
+        resultOverlay.classList.remove("hidden");
+      }
+
+      function setTargetByPointer(clientY) {
+        if (!state || !state.running || !state.player.onGround) {
+          return;
+        }
+        state.player.vy = -baseConfig.jumpVelocity;
+        state.player.onGround = false;
+      }
+
+      function consumeBoardToHeal() {
+        if (!state || !state.running) {
+          return;
+        }
+        if (state.boardHealCooldown > 0) {
+          return;
+        }
+        if (state.board <= baseConfig.minBoardToFloat + baseConfig.boardToHealCost) {
+          return;
+        }
+        if (state.hp >= baseConfig.maxHP) {
+          return;
+        }
+
+        state.board = clamp(state.board - baseConfig.boardToHealCost, 0, baseConfig.maxBoard);
+        state.hp = clamp(state.hp + baseConfig.boardToHealValue, 0, baseConfig.maxHP);
+        state.boardHealCooldown = baseConfig.boardToHealCooldown;
+        playPickupSound("heal");
+        updateHud();
+      }
+
+      function handleKeyInput(e) {
+        if (!state || !state.running) {
+          return;
+        }
+
+        const key = e.key.toLowerCase();
+        if (e.code === "Space" || key === "arrowup" || key === "w") {
+          e.preventDefault();
+          setTargetByPointer();
+        }
+        if (key === "arrowdown") {
+          e.preventDefault();
+          consumeBoardToHeal();
+        }
+      }
+
+      function startGame() {
+        initializeAudio();
+        resetGame();
+
+        startOverlay.classList.add("hidden");
+        resultOverlay.classList.add("hidden");
+
+        lastTimestamp = performance.now();
+        rafId = requestAnimationFrame(render);
+      }
+
+      window.addEventListener("resize", resize);
+      window.addEventListener("keydown", handleKeyInput);
+
+      canvas.addEventListener("pointerdown", (e) => {
+        if (!state || !state.running) {
+          return;
+        }
+        setTargetByPointer(e.clientY);
+      });
+
+      startBtn.addEventListener("click", startGame);
+      restartBtn.addEventListener("click", startGame);
+
+      resize();
+      resetGame();
+      drawBackground(0);
+      drawPlayer();
+      updateHud();
+    </script>
+  </body>
+</html>
